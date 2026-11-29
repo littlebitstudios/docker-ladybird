@@ -8,6 +8,36 @@ This repository is replicated on:
 
 **This repository is managed by ngit. The only reason the .agents and .claude folders exist is to contain the ngit skill in case coding agents come across this repository.** If you want to contribute, you can send your PR or issue to GitHub anyway; I will sync any changes with ngit so they appear on GitWorkshop.
 
+## Running the image
+
+The published image is available at `ghcr.io/littlebitstudios/docker-ladybird:master`. Image tags follow source branches, so `:master` tracks the current image built from this repository's `master` branch and may change over time. There are no versioned release tags.
+
+A scheduled GitHub Actions workflow checks the Ladybird apt repository hourly. When the `ladybird` package version changes, it records the version in `ladybird-version` and dispatches a rebuild, so `:master` follows new Ladybird releases without needing a manual commit.
+
+```sh
+# podman works too, bind mounts might need an SELinux qualifier if SELinux is present
+docker run -d \
+  --name=ladybird \
+  --shm-size=1gb \
+  -p 3001:3001 \
+  -v ./config:/config \
+  --restart unless-stopped \
+  ghcr.io/littlebitstudios/docker-ladybird:master
+```
+
+Then open `https://localhost:3001` in a browser and accept the self-signed certificate warning. The `./config` mount persists configuration across container recreations (you can also use a named volume). If you need to lock the image to a specific build, pin the digest rather than relying on the mutable `:master` tag.
+
+To build and run the image locally instead:
+
+```sh
+docker build -t localhost/ladybird .
+
+docker run --rm -it \
+  --shm-size=1gb \
+  -p 3001:3001 \
+  localhost/ladybird
+```
+
 ## Process
 
 The Dockerfile pulls Ladybird's repository information and installs using apt (which is why the Ubuntu Resolute version of the LSIO base system is used). All features in the published Ladybird Alpha are retained, including the feedback system. If you see problems that seem like they come from Ladybird, use the feedback button in Ladybird rather than complaining to me or LSIO.

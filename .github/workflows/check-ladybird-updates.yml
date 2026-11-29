@@ -1,0 +1,84 @@
+name: Check Ladybird updates
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency:
+  group: ladybird-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Get latest Ladybird apt version
+        id: apt
+        run: |
+          set -euo pipefail
+          version=""
+          while IFS= read -r candidate; do
+            if [ -z "$version" ] || dpkg --compare-versions "$candidate" gt "$version"; then
+              version="$candidate"
+            fi
+          done < <(
+            curl -fsSL https://apt.ladybird.org/dists/resolute/main/binary-amd64/Packages \
+              | awk '
+                /^Package: ladybird$/ { in_package = 1; candidate = ""; next }
+                in_package && /^Version: / {
+                  sub(/^Version: /, "")
+                  candidate = $0
+                  next
+                }
+                in_package && /^$/ {
+                  if (candidate != "") print candidate
+                  in_package = 0
+                }
+              '
+          )
+          if [ -z "$version" ]; then
+            echo "Could not determine the latest ladybird apt version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Record and build new version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.apt.outputs.version }}
+        run: |
+          set -euo pipefail
+          current=""
+          if [ -f ladybird-version ]; then
+            current="$(cat ladybird-version)"
+          fi
+
+          if [ "$current" = "$VERSION" ]; then
+            echo "Ladybird is already at $VERSION; no rebuild needed."
+            exit 0
+          fi
+
+          git fetch origin master
+          git rebase origin/master
+
+          echo "Triggering image build for Ladybird $VERSION."
+          gh workflow run docker-publish.yml \
+            --ref master \
+            -f ladybird_version="$VERSION"
+
+          printf '%s\n' "$VERSION" > ladybird-version
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ladybird-version
+          git commit -m "chore: update Ladybird to $VERSION"
+          git push origin HEAD:master

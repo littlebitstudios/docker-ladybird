@@ -3,6 +3,10 @@ FROM ghcr.io/linuxserver/baseimage-selkies:ubunturesolute
 ENV TITLE="Ladybird"
 ENV PIXELFLUX_WAYLAND=true
 
+# Changing this value invalidates the apt layer when Ladybird publishes a new version.
+ARG LADYBIRD_VERSION=unknown
+ENV LADYBIRD_VERSION=${LADYBIRD_VERSION}
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends wget && \
     wget -qO /etc/apt/keyrings/ladybird.asc 'https://apt.ladybird.org/ladybird.asc' && \

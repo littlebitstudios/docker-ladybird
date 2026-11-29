@@ -7,6 +7,11 @@ name: Docker
 
 on:
   workflow_dispatch:
+    inputs:
+      ladybird_version:
+        description: "Ladybird apt package version to bake into the image build cache key"
+        required: false
+        type: string
   push:
     branches: [ "*" ]
     # Publish semver tags as releases.
@@ -20,6 +25,9 @@ env:
   # github.repository as <account>/<repo>
   IMAGE_NAME: ${{ github.repository }}
 
+concurrency:
+  group: ladybird-image-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -35,6 +43,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Determine Ladybird version
+        id: ladybird
+        env:
+          DISPATCHED_VERSION: ${{ github.event.inputs.ladybird_version }}
+        run: |
+          set -euo pipefail
+          version="${DISPATCHED_VERSION:-}"
+          if [ -z "$version" ] && [ -f ladybird-version ]; then
+            version="$(cat ladybird-version)"
+          fi
+          echo "version=${version:-unknown}" >> "$GITHUB_OUTPUT"
 
       # Install the cosign tool except on PR
       # https://github.com/sigstore/cosign-installer
@@ -67,6 +87,11 @@ jobs:
         uses: docker/metadata-action@96383f45573cb7f253c731d3b3ab81c87ef81934 # v5.0.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=tag
+            type=sha
+            type=raw,value=master,enable=${{ github.ref == 'refs/heads/master' }}
 
       # Build and push Docker image with Buildx (don't push on PR)
       # https://github.com/docker/build-push-action
@@ -76,6 +101,8 @@ jobs:
         with:
           context: .
           push: ${{ github.event_name != 'pull_request' }}
+          build-args: |
+            LADYBIRD_VERSION=${{ steps.ladybird.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
