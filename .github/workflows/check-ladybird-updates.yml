@@ -50,6 +50,7 @@ jobs:
             echo "Could not determine the latest ladybird apt version" >&2
             exit 1
           fi
+          echo "Ladybird version from apt repo: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Record and build new version
@@ -62,6 +63,8 @@ jobs:
           if [ -f ladybird-version ]; then
             current="$(cat ladybird-version)"
           fi
+
+          echo "This repo: $current | Check version: $VERSION"
 
           if [ "$current" = "$VERSION" ]; then
             echo "Ladybird is already at $VERSION; no rebuild needed."
