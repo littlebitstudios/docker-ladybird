@@ -43,6 +43,12 @@ jobs:
                 in_package && /^$/ {
                   if (candidate != "") print candidate
                   in_package = 0
+                  candidate = ""
+                }
+                # The newest stanza is usually last and may not be followed by a
+                # blank line, so flush it at EOF too.
+                END {
+                  if (in_package && candidate != "") print candidate
                 }
               '
           )
