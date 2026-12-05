@@ -34,7 +34,7 @@ jobs:
 
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
       # This is used to complete the identity challenge
       # with sigstore/fulcio when running outside of PRs.
@@ -122,3 +122,31 @@ jobs:
         # This step uses the identity token to provision an ephemeral certificate
         # against the sigstore community Fulcio instance.
         run: echo "${TAGS}" | xargs -I {} cosign sign --yes {}@${DIGEST}
+
+      # Record the version only after the image was built, pushed and signed.
+      # If the build fails, ladybird-version stays unchanged and the update
+      # check will dispatch the build again on its next run.
+      - name: Record built Ladybird version
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          steps.ladybird.outputs.version != '' &&
+          steps.ladybird.outputs.version != 'unknown'
+        env:
+          VERSION: ${{ steps.ladybird.outputs.version }}
+        run: |
+          set -euo pipefail
+          git fetch origin master
+          git checkout -B master FETCH_HEAD
+
+          current="$(cat ladybird-version 2>/dev/null || true)"
+          if [ "$current" = "$VERSION" ]; then
+            echo "ladybird-version is already at $VERSION."
+            exit 0
+          fi
+
+          printf '%s\n' "$VERSION" > ladybird-version
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ladybird-version
+          git commit -m "chore: update Ladybird to $VERSION"
+          git push origin master

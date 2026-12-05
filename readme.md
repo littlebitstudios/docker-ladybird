@@ -18,7 +18,7 @@ At https://github.com/littlebitstudios/sealskin-apps is a SealSkin app registry 
 
 The published image is available at `ghcr.io/littlebitstudios/docker-ladybird:master`. Image tags follow source branches, so `:master` tracks the current image built from this repository's `master` branch and may change over time. There are no versioned release tags.
 
-A scheduled GitHub Actions workflow checks the Ladybird apt repository hourly. When the `ladybird` package version changes, it records the version in `ladybird-version` and dispatches a rebuild, so `:master` follows new Ladybird releases without needing a manual commit.
+A scheduled GitHub Actions workflow checks the Ladybird apt repository hourly. When the `ladybird` package version changes, it dispatches a rebuild. The build records the version in `ladybird-version` only after it succeeds, so a failed build is retried on the next check instead of being skipped, and `:master` follows new Ladybird releases without needing a manual commit.
 
 GitHub's `schedule` trigger is best-effort and can drop runs, so the workflow also accepts `workflow_dispatch` and `repository_dispatch`. For reliable checks, see [contrib/external-trigger](contrib/external-trigger/README.md).
 

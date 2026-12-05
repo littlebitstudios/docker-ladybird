@@ -9,7 +9,7 @@ on:
 
 permissions:
   actions: write
-  contents: write
+  contents: read
 
 concurrency:
   group: ladybird-check
@@ -61,7 +61,7 @@ jobs:
           echo "Ladybird version from apt repo: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Record and build new version
+      - name: Build new version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.apt.outputs.version }}
@@ -79,17 +79,22 @@ jobs:
             exit 0
           fi
 
-          git fetch origin master
-          git rebase origin/master
+          # While a build is running the new version is not recorded yet, so
+          # without this guard every frequent check would queue another build
+          # of the same version. Let the in-flight build finish instead.
+          if gh run list \
+            --workflow docker-publish.yml \
+            --limit 20 \
+            --json status \
+            --jq '[.[] | select(.status != "completed")] | length > 0' | grep -q true; then
+            echo "A Docker build is already queued or running; deferring."
+            exit 0
+          fi
 
+          # The Docker workflow records ladybird-version only after a successful
+          # build, so a failed build is retried on the next check instead of
+          # being silently marked as done.
           echo "Triggering image build for Ladybird $VERSION."
           gh workflow run docker-publish.yml \
             --ref master \
             -f ladybird_version="$VERSION"
-
-          printf '%s\n' "$VERSION" > ladybird-version
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ladybird-version
-          git commit -m "chore: update Ladybird to $VERSION"
-          git push origin HEAD:master
