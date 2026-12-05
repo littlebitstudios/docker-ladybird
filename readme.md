@@ -20,6 +20,8 @@ The published image is available at `ghcr.io/littlebitstudios/docker-ladybird:ma
 
 A scheduled GitHub Actions workflow checks the Ladybird apt repository hourly. When the `ladybird` package version changes, it records the version in `ladybird-version` and dispatches a rebuild, so `:master` follows new Ladybird releases without needing a manual commit.
 
+GitHub's `schedule` trigger is best-effort and can drop runs, so the workflow also accepts `workflow_dispatch` and `repository_dispatch`. For reliable checks, see [contrib/external-trigger](contrib/external-trigger/README.md).
+
 ```sh
 # podman works too, bind mounts might need an SELinux qualifier if SELinux is present
 docker run -d \
